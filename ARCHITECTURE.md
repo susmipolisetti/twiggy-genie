@@ -49,3 +49,35 @@ CANCELLED is a terminal state.
 ## Current Status
 
 The local REST-based ordering flow has been tested with sample restaurant data. Remote MCP client integration, complete guardrail testing, and production deployment still require validation.
+
+## Architecture Diagram
+```text
+[Frontend: HTML / CSS / JavaScript]
+              |
+              | REST API
+              v
+       [Commerce API: FastAPI]
+              |
+              v
+       [SQLite Database]
+              ^
+              |
+         [MCP Server]
+              |
+          MCP Tools
+          ```
+
+## Conceptual Data Model
+
+- Restaurant: Restaurant ID, name, cuisine, location and rating.
+- MenuItem: Item ID, restaurant ID, name, price and dietary information.
+- Cart: Cart ID, user/session ID, items and quantities.
+- OrderConfirmation: Confirmation ID, cart details and expiry status.
+- Order: Order ID, items, total amount and order status.
+
+## Design Trade-offs
+
+- SQLite: Simple for local development and testing, but a managed database is more suitable for production scaling.
+- Local JSON dataset: Easy to load and test, but has limited data coverage.
+- REST API and MCP separation: Separates commerce operations from AI tool interactions, but remote authenticated MCP integration still requires validation.
+- Local deployment: Easy to develop and test, but public deployment is required for real-world access.
