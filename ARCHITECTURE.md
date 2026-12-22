@@ -65,8 +65,7 @@ The local REST-based ordering flow has been tested with sample restaurant data. 
          [MCP Server]
               |
           MCP Tools
-          ```
-
+```
 ## Conceptual Data Model
 
 - Restaurant: Restaurant ID, name, cuisine, location and rating.
