@@ -87,10 +87,76 @@ def init_db():
         );
         """)
 
-
 @app.on_event("startup")
 def startup():
     init_db()
+
+    dataset_path = Path(__file__).resolve().parents[1] / "normalized_dataset.json"
+
+    if not dataset_path.exists():
+        print(f"Dataset file not found: {dataset_path}")
+        return
+
+    try:
+        data = json.loads(dataset_path.read_text(encoding="utf-8"))
+
+        with db() as c:
+            count = c.execute(
+                "SELECT COUNT(*) FROM restaurants"
+            ).fetchone()[0]
+
+            if count > 0:
+                print("Dataset already imported.")
+                return
+
+            for r in data.get("restaurants", []):
+                c.execute(
+                    """
+                    INSERT OR REPLACE INTO restaurants
+                    (id, name, city, cuisine, rating, is_open, description)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        r["id"],
+                        r["name"],
+                        r["city"],
+                        r.get("cuisine", ""),
+                        r.get("rating", 0),
+                        int(r.get("is_open", 1)),
+                        r.get("description", ""),
+                    ),
+                )
+
+            for d in data.get("dishes", []):
+                c.execute(
+                    """
+                    INSERT OR REPLACE INTO dishes
+                    (id, restaurant_id, name, price, diet_tags, allergens,
+                     spice_level, prep_minutes, description)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        d["id"],
+                        d["restaurant_id"],
+                        d["name"],
+                        d["price"],
+                        json.dumps([x.lower() for x in d.get("diet_tags", [])]),
+                        json.dumps([x.lower() for x in d.get("allergens", [])]),
+                        d.get("spice_level", 0),
+                        d.get("prep_minutes", 0),
+                        d.get("description", ""),
+                    ),
+                )
+
+        print(
+            f"Dataset imported: {len(data.get('restaurants', []))} restaurants, "
+            f"{len(data.get('dishes', []))} dishes."
+        )
+
+    except Exception:
+        import traceback
+        traceback.print_exc()
+
 
 
 class EvalProfile(BaseModel):
