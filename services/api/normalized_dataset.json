@@ -1,0 +1,52 @@
+{
+  "restaurants": [
+    {
+      "id": "r1",
+      "name": "Bawarchi Biryani",
+      "city": "Hyderabad",
+      "cuisine": "Hyderabadi",
+      "rating": 4.5,
+      "is_open": true,
+      "description": "Demo restaurant"
+    },
+    {
+      "id": "r2",
+      "name": "Chutneys",
+      "city": "Hyderabad",
+      "cuisine": "South Indian",
+      "rating": 4.4,
+      "is_open": true,
+      "description": "Demo restaurant"
+    }
+  ],
+  "dishes": [
+    {
+      "id": "d1",
+      "restaurant_id": "r1",
+      "name": "Veg Biryani",
+      "price": 200,
+      "diet_tags": [
+        "veg"
+      ],
+      "allergens": [],
+      "spice_level": 2,
+      "prep_minutes": 20,
+      "description": "Demo dish"
+    },
+    {
+      "id": "d2",
+      "restaurant_id": "r2",
+      "name": "Ghee Karam Dosa",
+      "price": 150,
+      "diet_tags": [
+        "veg"
+      ],
+      "allergens": [
+        "dairy"
+      ],
+      "spice_level": 3,
+      "prep_minutes": 15,
+      "description": "Demo dish"
+    }
+  ]
+}

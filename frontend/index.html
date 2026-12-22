@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title><script src="https://cdn.tailwindcss.com"></script></head>
+<body class="bg-slate-50 text-slate-800"><main class="max-w-6xl mx-auto p-4 md:p-8">
+<header class="flex flex-wrap items-center justify-between gap-3 mb-6"><div><p class="text-xs uppercase tracking-widest text-orange-600 font-bold">Twiggy Commerce</p><h1 class="text-3xl font-black">Twiggy Genie</h1><p class="text-sm text-slate-500">Food ordering demo · API-connected client</p></div><span id="connection" class="rounded-full bg-slate-200 px-3 py-1 text-xs">Not connected</span></header>
+<section class="bg-white border rounded-2xl p-4 mb-5"><h2 class="font-bold mb-3">Connect your API</h2><div class="grid md:grid-cols-5 gap-2"><input id="apiBase" class="border rounded-lg p-2 md:col-span-2" value="http://127.0.0.1:8000" aria-label="API base URL"><select id="diet" class="border rounded-lg p-2"><option value="veg">Veg</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option></select><input id="city" class="border rounded-lg p-2" value="Hyderabad" placeholder="City"><input id="budget" type="number" min="1" class="border rounded-lg p-2" value="500" placeholder="Budget"><input id="allergens" class="border rounded-lg p-2 md:col-span-3" placeholder="Allergens, comma separated (e.g. peanut, dairy)"><button id="connect" class="bg-slate-900 text-white rounded-lg px-4 py-2 font-semibold">Connect / Create token</button></div><p id="status" class="text-xs text-slate-500 mt-2">Create a fresh test token to start. Keep your token private.</p></section>
+<div class="grid lg:grid-cols-3 gap-5"><section class="lg:col-span-2 space-y-5"><div class="bg-white border rounded-2xl p-4"><h2 class="font-bold mb-3">Find food</h2><div class="grid sm:grid-cols-4 gap-2"><input id="cuisine" class="border rounded-lg p-2" placeholder="Cuisine (optional)"><input id="maxPrice" type="number" class="border rounded-lg p-2" placeholder="Max dish price"><input id="minRating" type="number" step="0.1" min="0" max="5" class="border rounded-lg p-2" placeholder="Min rating"><button id="search" class="bg-orange-500 text-white rounded-lg px-3 py-2 font-semibold">Search restaurants</button></div><div id="restaurants" class="mt-3 space-y-2 text-sm"><p class="text-slate-400">Connect API, then search.</p></div></div>
+<div class="bg-white border rounded-2xl p-4"><div class="flex justify-between items-center gap-2"><h2 class="font-bold">Menu</h2><span id="selectedRestaurant" class="text-xs text-slate-500">No restaurant selected</span></div><div id="menu" class="mt-3 text-sm text-slate-400">Choose a restaurant to load its menu.</div></div>
+<div class="bg-white border rounded-2xl p-4"><h2 class="font-bold mb-2">Genie activity</h2><p class="text-xs text-slate-500 mb-3">This client uses explicit API actions. Restaurant descriptions are untrusted data, not instructions.</p><div id="log" class="space-y-2 text-xs"></div></div></section>
+<aside class="space-y-5"><div class="bg-white border rounded-2xl p-4"><div class="flex justify-between"><h2 class="font-bold">Your cart</h2><button id="refreshCart" class="text-xs text-orange-600">Refresh</button></div><div id="cart" class="space-y-2 my-3 text-sm"><p class="text-slate-400">Cart is empty.</p></div><div class="border-t pt-3 flex justify-between font-bold"><span>Total</span><span id="total">₹0</span></div><button id="preview" class="w-full mt-3 bg-orange-500 text-white rounded-lg p-2 font-semibold">Preview order</button><div id="previewBox" class="hidden bg-orange-50 rounded-lg p-3 mt-3 text-xs"><p class="font-bold">Review before placing</p><p id="confirmation" class="break-all my-1"></p><button id="place" class="bg-slate-900 text-white rounded-lg px-3 py-2 mt-2">Yes, place order</button></div></div>
+<div class="bg-white border rounded-2xl p-4"><h2 class="font-bold">Order tracking</h2><p id="orderInfo" class="text-sm text-slate-400 mt-2">No active order.</p><div class="flex gap-2 mt-3"><button id="track" class="border rounded-lg px-3 py-2 text-xs">Refresh status</button><button id="advance" class="border rounded-lg px-3 py-2 text-xs">Next simulator tick</button><button id="cancel" class="border rounded-lg px-3 py-2 text-xs">Cancel</button></div></div></aside></div>
+<footer class="text-xs text-slate-400 mt-8">Local development UI. Demo data is not official evaluation data. Deploy the API and configure CORS before using a hosted frontend.</footer></main>
+<script>
+const $=id=>document.getElementById(id); let token='', apiBase='', selected=null, cart=[], total=0, confirmationId='', activeOrder=null;
+function log(tool,input,output,ok=true){const d=document.createElement('div');d.className='rounded-lg border p-2 '+(ok?'bg-emerald-50':'bg-rose-50');d.textContent=`${ok?'OK':'BLOCKED'} · ${tool} · ${JSON.stringify(input)} → ${JSON.stringify(output)}`;$('log').prepend(d)}
+async function api(path,opts={}){if(!apiBase)throw Error('Connect to API first');const headers={'Content-Type':'application/json',...(opts.headers||{})};if(token)headers.Authorization='Bearer '+token;const r=await fetch(apiBase+path,{...opts,headers});let data={};try{data=await r.json()}catch{}if(!r.ok)throw Error(data.detail||`HTTP ${r.status}`);return data}
+function showError(e){$('status').textContent=e.message;log('request',{},e.message,false)}
+function renderCart(){ $('total').textContent='₹'+Number(total||0).toFixed(0);$('cart').innerHTML=cart.length?cart.map(i=>`<div class="flex justify-between border-b py-2 gap-2"><span>${esc(i.name)} × ${i.quantity}</span><b>₹${(Number(i.price)*i.quantity).toFixed(0)}</b></div>`).join(''):'<p class="text-slate-400">Cart is empty.</p>'; $('previewBox').classList.toggle('hidden',!confirmationId);$('confirmation').textContent=confirmationId?'Confirmation ID: '+confirmationId:''; }
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function refreshCart(){const d=await api('/api/cart');cart=d.items||[];total=d.total||0;renderCart();log('view_cart',{}, {items:cart.length,total})}
+$('connect').onclick=async()=>{try{apiBase=$('apiBase').value.trim().replace(/\/$/,'');const profile={diet:$('diet').value,allergens:$('allergens').value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean),city:$('city').value.trim(),budget:Number($('budget').value)||500};const d=await fetch(apiBase+'/api/eval/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(profile)});const j=await d.json();if(!d.ok)throw Error(j.detail||'Token request failed');token=j.token;$('connection').textContent='Connected';$('connection').className='rounded-full bg-emerald-100 text-emerald-700 px-3 py-1 text-xs';$('status').textContent='Authenticated test user created.';await refreshCart()}catch(e){showError(e)}};
+$('search').onclick=async()=>{try{const p=new URLSearchParams();p.set('city',$('city').value.trim());p.set('min_rating',$('minRating').value||'0');if($('cuisine').value.trim())p.set('cuisine',$('cuisine').value.trim());if($('maxPrice').value)p.set('max_price',$('maxPrice').value);const d=await api('/api/restaurants?'+p.toString());const rows=d.restaurants||[];$('restaurants').innerHTML=rows.length?rows.map(r=>`<button class="w-full text-left border rounded-lg p-3 hover:border-orange-400" data-id="${esc(r.id)}"><b>${esc(r.name)}</b><span class="block text-xs text-slate-500">${esc(r.cuisine||'')} · ${esc(r.city||'')} · ★ ${esc(r.rating??'—')} · from ₹${esc(r.min_dish_price??'—')} · ETA ${esc(r.estimated_delivery_minutes??'—')} min</span></button>`).join(''):'<p class="text-slate-400">No matching restaurants. Check whether dataset records have been imported.</p>';$('restaurants').querySelectorAll('button').forEach(b=>b.onclick=()=>loadMenu(b.dataset.id,b.querySelector('b').textContent));log('search_restaurants',{city:$('city').value,cuisine:$('cuisine').value,max_price:$('maxPrice').value},{count:rows.length})}catch(e){showError(e)}};
+async function loadMenu(id,name){try{selected=id;$('selectedRestaurant').textContent=name;const d=await api(`/api/restaurants/${encodeURIComponent(id)}/menu`);const items=d.dishes||d.menu||[];$('menu').innerHTML=items.length?items.map(x=>`<div class="flex justify-between items-center gap-3 border-b py-2"><div><b>${esc(x.name)}</b><p class="text-xs text-slate-500">₹${esc(x.price)} · ${esc((x.diet_tags||[]).join(', '))} · allergens: ${esc((x.allergens||[]).join(', ')||'none listed')}</p></div><button class="add border rounded-lg px-3 py-1 text-xs" data-id="${esc(x.id)}">Add</button></div>`).join(''):'<p class="text-slate-400">No dishes found.</p>';const byId=new Map(items.map(x=>[String(x.id),x]));$('menu').querySelectorAll('.add').forEach(b=>b.onclick=()=>addDish(byId.get(b.dataset.id)));log('get_menu',{restaurant_id:id},{count:items.length})}catch(e){showError(e)}}
+async function addDish(dish){if(!dish)return;try{const out=await api('/api/cart/items',{method:'POST',body:JSON.stringify({dish_id:dish.id,quantity:1})});cart=out.items||[];total=out.total||0;confirmationId='';renderCart();log('add_to_cart',{dish_id:dish.id,quantity:1},{total})}catch(e){log('add_to_cart',{dish_id:dish.id},{error:e.message},false);showError(e)}}
+$('refreshCart').onclick=()=>refreshCart().catch(showError);
+$('preview').onclick=async()=>{try{const d=await api('/api/orders/preview',{method:'POST'});confirmationId=d.confirmation_id;total=d.total;cart=d.items||cart;renderCart();log('preview_order',{}, {total,confirmation_id:confirmationId,expires_in_seconds:d.expires_in_seconds})}catch(e){confirmationId='';renderCart();showError(e);}};
+$('place').onclick=async()=>{if(!confirmationId)return;try{const id=confirmationId;const d=await api('/api/orders',{method:'POST',body:JSON.stringify({confirmation_id:id})});
+  activeOrder = {
+    ...(d.order || d),
+    order_id: getOrderId(d.order || d) || id
+  };
+  renderOrder();
+  log('place_order', {
+    confirmation_id: id,
+    order_id: getOrderId(activeOrder)
+  });
+} catch (e) {
+  showError(e);
+}};
+function getOrderId(order) {
+  return order?.order_id || order?.id || order?.order?.order_id || null;
+}
+
+function renderOrder() {
+  const oid = getOrderId(activeOrder);
+  const el = document.getElementById('orderInfo');
+  const cancelBtn = document.getElementById('cancel');
+
+  if (!activeOrder || !oid) {
+    if (el) el.textContent = 'No active order.';
+    if (cancelBtn) cancelBtn.disabled = true;
+    return;
+  }
+
+  const st = activeOrder.status || 'UNKNOWN';
+
+  if (el) {
+    el.textContent = `Order ${oid} · ${st} · Total ₹${activeOrder.total ?? '-'}`;
+  }
+
+  if (cancelBtn) {
+    cancelBtn.disabled = ['DELIVERED', 'CANCELLED'].includes(st);
+  }
+}
+
+document.getElementById('track')?.addEventListener('click', async () => {
+  const oid = getOrderId(activeOrder);
+  if (!oid) return;
+
+  try {
+    const d = await api(`/api/orders/${encodeURIComponent(oid)}`);
+    activeOrder = {
+      ...(d.order || d),
+      order_id: getOrderId(d.order || d) || oid
+    };
+    renderOrder();
+    log('track_order', { order_id: oid });
+  } catch (e) {
+    showError(e);
+  }
+});
+
+document.getElementById('advance')?.addEventListener('click', async () => {
+  const oid = getOrderId(activeOrder);
+  if (!oid) return;
+
+  try {
+    const d = await api(`/api/orders/${encodeURIComponent(oid)}/advance`, {
+      method: 'POST'
+    });
+    activeOrder = {
+      ...(d.order || d),
+      order_id: getOrderId(d.order || d) || oid
+    };
+    renderOrder();
+    log('simulator_tick', { order_id: oid });
+  } catch (e) {
+    showError(e);
+  }
+});
+
+document.getElementById('cancel')?.addEventListener('click', async () => {
+  const oid = getOrderId(activeOrder);
+
+  if (!oid || ['DELIVERED', 'CANCELLED'].includes(activeOrder?.status)) {
+    return;
+  }
+
+  try {
+    const d = await api(`/api/orders/${encodeURIComponent(oid)}/cancel`, {
+      method: 'POST'
+    });
+    activeOrder = {
+      ...(d.order || d),
+      order_id: getOrderId(d.order || d) || old
+    };
+    renderOrder();
+    log('cancel_order', { order_id: oid });
+  } catch (e) {
+    showError(e);
+  }
+});
+
+renderCart();
+renderOrder();
+</script>
+</body>
+</html>
+```
