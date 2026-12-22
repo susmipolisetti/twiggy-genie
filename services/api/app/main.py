@@ -445,7 +445,7 @@ except ImportError as exc:
         raise
     twiggy_mcp = None
 else:
-    app.mount("/", build_mcp_asgi_app())
+    app.mount("/mcp", build_mcp_asgi_app())
 
     @app.on_event("startup")
     async def start_mcp_session_manager():
