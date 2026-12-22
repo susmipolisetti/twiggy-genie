@@ -17,12 +17,15 @@ DB_PATH = Path(__file__).resolve().parents[1] / "twiggy.db"
 app = FastAPI(title="Twiggy Genie Commerce API", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:3000", "http://localhost:3000"],
+    allow_origins=[
+        "http://127.0.0.1:3000",
+        "http://localhost:3000",
+        "https://twiggy-genie-1-mej0.onrender.com",
+    ],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 DIETS = {"veg", "jain", "eggetarian", "nonveg"}
 ORDER_STATES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
 
